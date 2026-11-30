@@ -49,8 +49,8 @@ function listThumbnail(r){
 function renderList(){
  const count=state.filtered.length,size=Number($('pageSize').value),pages=Math.max(1,Math.ceil(count/size));state.page=Math.min(state.page,pages);
  const visible=state.filtered.slice((state.page-1)*size,state.page*size);
- const scheduled=state.filtered.filter(x=>x.status==='scheduled').length,completed=state.filtered.filter(x=>x.status==='completed').length,published=state.filtered.filter(x=>x.status==='published').length;
- $('totalCount').textContent='총 '+count+'건  |  게시 예정 '+scheduled+' · 작성 완료 '+completed+' · 게시 완료 '+published;
+ const scheduled=state.filtered.filter(x=>x.status==='scheduled').length,draft=state.filtered.filter(x=>x.status==='draft').length,published=state.filtered.filter(x=>x.status==='published').length;
+ $('totalCount').textContent='총 '+count+'건  |  작성 중 '+draft+' · 게시 예정 '+scheduled+' · 게시 중 '+published;
  $('rows').innerHTML=visible.length?visible.map((r,i)=>'<tr><td><input type="checkbox" class="row-check" data-slug="'+esc(r.slug)+'" aria-label="'+esc(r.title)+' 선택" '+(state.selected.has(r.slug)?'checked':'')+'></td><td>'+(count-(state.page-1)*size-i)+'</td><td>'+listThumbnail(r)+'</td><td>'+esc(r.category.replace(' 변경','').replace(' 이전',''))+'</td><td><button class="article-title" data-open="'+esc(r.slug)+'">'+esc(r.title)+'</button><div class="small muted">'+esc(r.slug)+'</div></td><td>'+r.tags.slice(0,3).map(t=>'<span class="tag">'+esc(t)+'</span>').join('')+'</td><td>'+inlineStatusSelect('reviewStatus',r.slug,r.reviewStatus||'pending',REVIEW_STATUS)+'</td><td>'+inlineStatusSelect('status',r.slug,r.status,STATUS)+'</td><td>'+dateTime(r.scheduledAt)+'</td><td>'+dateTime(r.updatedAt)+'</td><td>'+esc(r.updatedBy||r.author)+'</td><td><button class="danger table-trash-button" data-trash="'+esc(r.slug)+'" data-revision="'+esc(r.revision)+'">휴지통</button></td></tr>').join(''):'<tr><td colspan="12" class="empty">조건에 맞는 콘텐츠가 없습니다.</td></tr>';
  $('selectedCount').textContent=state.selected.size+'건 선택';
  $('selectedActions').hidden=state.selected.size===0;
@@ -405,8 +405,8 @@ document.addEventListener('qrator:content-type',event=>{const type=String(event.
 $('importButton').onclick=()=>$('importInput').click();
 $('importInput').onchange=guard(async e=>{const files=[...e.target.files];e.target.value='';await importFiles(files);});
 $('downloadSelected').onclick=guard(async()=>download(await fetchSelected([...state.selected])));
-$('downloadReady').onclick=guard(async()=>download(await fetchSelected(state.items.filter(x=>x.status==='completed').map(x=>x.slug))));
-$('completedSelected').onclick=guard(()=>batchStatus('completed'));$('publishedSelected').onclick=guard(()=>batchStatus('published'));$('privateSelected').onclick=guard(()=>batchStatus('private'));
+$('downloadReady').onclick=guard(async()=>download(await fetchSelected(state.items.filter(x=>x.status==='published').map(x=>x.slug))));
+$('draftSelected').onclick=guard(()=>batchStatus('draft'));$('scheduledSelected').onclick=guard(()=>batchStatus('scheduled'));$('publishedSelected').onclick=guard(()=>batchStatus('published'));$('privateSelected').onclick=guard(()=>batchStatus('private'));
 $('editorForm').onsubmit=e=>e.preventDefault();$('editorForm').oninput=e=>{markDirty();if(e.target.id==='editTitle')$('titleLength').textContent=e.target.value.length+' / 100';if(!state.current?.revision){const doc=$('visualEditor').contentDocument;const title=doc?.querySelector('#qbv-title');const subhead=doc?.querySelector('.subhead');const category=doc?.querySelector('[data-template-category]');if(title&&e.target.id==='editTitle')title.textContent=e.target.value||'새 등기 가이드 제목';if(subhead&&e.target.id==='editSummary')subhead.textContent=e.target.value||'이 글에서 안내할 내용을 한두 문장으로 소개해 주세요.';if(category&&e.target.id==='editCategory')category.textContent=e.target.value;}};
 $('saveButton').onclick=guard(save);$('saveBottom').onclick=guard(save);
 $('htmlEditor').oninput=markDirty;

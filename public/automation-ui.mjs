@@ -1,4 +1,5 @@
 import {DEFAULT_PALETTES,DEFAULT_TYPE_PALETTES,THUMBNAIL_TYPES,normalizePalettes,paletteColors} from './thumbnail-palettes.mjs';
+import {STATUS,normalizeStatus} from './client-helpers.mjs';
 const $=id=>document.getElementById(id);
 const main=document.querySelector('main');
 
@@ -102,7 +103,7 @@ main.insertAdjacentHTML('beforeend',`
     <div class="auto-section-head"><div><h2>네이버에 올라간 글</h2><p>공개된 최근 글만 보여요. 비공개·임시저장 글은 네이버가 목록에 내주지 않아 나타나지 않습니다.</p></div><label class="export-option"><input type="checkbox" id="naverUnlinkedOnly"> 연결 안 된 글만 보기</label><a id="naverBlogLink" class="naver-blog-link" href="https://blog.naver.com/" target="_blank" rel="noopener noreferrer">네이버 블로그 열기</a><button type="button" id="naverRefresh">새로고침</button></div>
     <div class="table-scroll"><table class="naver-table"><thead><tr><th>번호</th><th>썸네일</th><th class="title-col">제목</th><th>분류</th><th>발행 일시</th><th>스튜디오 연결</th></tr></thead><tbody id="naverRows"></tbody></table></div>
   </section>
-  <section class="auto-panel" id="naverStudioOnlyPanel" hidden><details><summary>스튜디오에는 있지만 네이버에서 찾지 못한 글 <b id="naverStudioOnlyCount"></b></summary><p class="naver-help">게시 예정·작성 완료·게시 완료·전달 완료 상태인데 네이버 글과 연결되지 않은 글이에요. 네이버에 아직 올리지 않았거나, 제목이 달라 연결하지 못했을 수 있어요. 글 편집 화면의 "참고 자료"에 네이버 글 주소를 넣으면 연결됩니다.</p><ul id="naverStudioOnlyList" class="naver-only-list"></ul></details></section>
+  <section class="auto-panel" id="naverStudioOnlyPanel" hidden><details><summary>스튜디오에는 있지만 네이버에서 찾지 못한 글 <b id="naverStudioOnlyCount"></b></summary><p class="naver-help">네이버 공개 글과 연결되지 않은 스튜디오 글이에요. 네이버에 아직 올리지 않았거나, 제목이 달라 연결하지 못했을 수 있어요. 글 편집 화면의 "참고 자료"에 네이버 글 주소를 넣으면 연결됩니다.</p><ul id="naverStudioOnlyList" class="naver-only-list"></ul></details></section>
 </section>`);
 
 const aiCategoryLabel=$('aiCategory').closest('label');const aiContentTypeLabel=document.createElement('label');aiContentTypeLabel.innerHTML='<span>콘텐츠 유형</span><select id="aiContentType"><option value="guide">등기가이드</option><option value="workbook">실무워크북</option><option value="insight">인사이트</option></select>';aiCategoryLabel.before(aiContentTypeLabel);
@@ -290,7 +291,7 @@ const settingsForm=$('automationSettingsForm');settingsForm.addEventListener('in
 // ── 네이버 게시 현황: 네이버 블로그 공개 RSS 의 글 목록을 스튜디오 글과 맞춰 본다 ──
 const naverEscape=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const naverKst=value=>value?new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date(value)):'-';
-const NAVER_STATUS={draft:'작성 중',scheduled:'게시 예정',completed:'작성 완료',published:'게시 완료',delivered:'전달 완료',private:'비공개'};
+const NAVER_STATUS=STATUS;
 const NAVER_MATCH={url:'출처 주소가 같아요',note:'메모에 적힌 네이버 제목이 같아요',title:'제목이 같아요',similar:'제목이 비슷해요'};
 let naverData=null;
 navs.naver.onclick=()=>showAutomation('naver');
@@ -319,13 +320,13 @@ function renderNaverPosts(){
  $('naverLatest').textContent=summary.latestAt?naverKst(summary.latestAt).slice(0,10):'-';$('naverLatestCopy').textContent=summary.latestAt?naverKst(summary.latestAt).slice(11)+' 발행':' ';
  $('naverRows').innerHTML=visible.length?visible.map((post,index)=>{
   const thumb=post.thumbnail?'<span class="thumb-frame naver-thumb"><img class="thumb-image" loading="lazy" referrerpolicy="no-referrer" src="'+naverEscape(post.thumbnail)+'" alt=""></span>':'<span class="thumb naver-thumb">-</span>';
-  const studio=post.studio?'<div class="naver-studio"><button type="button" class="naver-open" data-open-studio="'+naverEscape(post.studio.slug)+'">'+naverEscape(post.studio.title)+'</button><span class="ops-chip '+(post.studio.status==='published'?'green':'blue')+'">'+naverEscape(NAVER_STATUS[post.studio.status]||post.studio.status)+'</span><small>'+naverEscape(NAVER_MATCH[post.studio.by]||'')+'</small></div>':'<span class="ops-chip amber">연결된 글 없음</span>';
+  const studio=post.studio?'<div class="naver-studio"><button type="button" class="naver-open" data-open-studio="'+naverEscape(post.studio.slug)+'">'+naverEscape(post.studio.title)+'</button><span class="ops-chip '+(post.studio.status==='published'?'green':'blue')+'">'+naverEscape(NAVER_STATUS[normalizeStatus(post.studio.status)]||post.studio.status)+'</span><small>'+naverEscape(NAVER_MATCH[post.studio.by]||'')+'</small></div>':'<span class="ops-chip amber">연결된 글 없음</span>';
   const tags=(post.tags||[]).slice(0,3).map(tag=>'<span class="tag">'+naverEscape(tag)+'</span>').join('');
   return '<tr><td>'+(visible.length-index)+'</td><td>'+thumb+'</td><td class="naver-title"><a href="'+naverEscape(post.url)+'" target="_blank" rel="noopener noreferrer">'+naverEscape(post.title)+'</a><div>'+tags+'</div></td><td>'+naverEscape(post.category||'-')+'</td><td>'+naverKst(post.publishedAt)+'</td><td class="naver-link-cell">'+studio+'</td></tr>';
  }).join(''):'<tr><td colspan="6" class="empty">'+(only?'연결되지 않은 글이 없어요. 모두 스튜디오 글과 연결되어 있습니다.':'네이버에 공개된 글이 없습니다.')+'</td></tr>';
  const studioOnly=data.studioOnly||[];
  $('naverStudioOnlyPanel').hidden=!studioOnly.length;$('naverStudioOnlyCount').textContent='('+studioOnly.length+'건)';
- $('naverStudioOnlyList').innerHTML=studioOnly.map(item=>'<li><button type="button" class="naver-open" data-open-studio="'+naverEscape(item.slug)+'">'+naverEscape(item.title)+'</button><small>'+naverEscape([item.category,NAVER_STATUS[item.status]||item.status].filter(Boolean).join(' · '))+'</small></li>').join('');
+ $('naverStudioOnlyList').innerHTML=studioOnly.map(item=>'<li><button type="button" class="naver-open" data-open-studio="'+naverEscape(item.slug)+'">'+naverEscape(item.title)+'</button><small>'+naverEscape([item.category,NAVER_STATUS[normalizeStatus(item.status)]||item.status].filter(Boolean).join(' · '))+'</small></li>').join('');
 }
 $('naverRefresh').onclick=()=>loadNaverPosts(true);
 $('naverUnlinkedOnly').onchange=renderNaverPosts;
