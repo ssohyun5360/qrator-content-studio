@@ -33,11 +33,16 @@ async function loadItems(){
  $('rows').innerHTML='<tr><td colspan="12" class="empty">콘텐츠를 불러오는 중입니다.</td></tr>';
  try{const result=await api('list');state.items=result.items.map(x=>({...x,status:normalizeStatus(x.status)}));state.tagGroups=result.tagGroups||[];syncSelects();applyFilters();}catch(e){$('rows').innerHTML='<tr><td colspan="12" class="empty">'+esc(e.message)+'</td></tr>';$('totalCount').textContent='불러오기 실패';throw e;}
 }
-function applyFilters(){
+function applyFilters(options={}){
+ const keepPositions=options?.keepPositions===true;
+ const previousPositions=keepPositions?new Map(state.filtered.map((item,index)=>[item.slug,index])):null;
  const field=$('searchField').value,query=$('search').value.trim().toLowerCase(),category=$('categoryFilter').value,status=$('statusFilter').value,review=$('reviewFilter').value,tag=$('tagFilter').value,from=$('dateFrom').value,to=$('dateTo').value,dateField=$('dateField').value;
  if(from&&to&&from>to){toast('시작일과 종료일을 확인해 주세요.');return;}
  state.filtered=state.items.filter(x=>(state.contentType==='all'||recordContentType(x)===state.contentType)&&(!query||String(x[field]||'').toLowerCase().includes(query))&&(!category||x.category===category)&&(!status||x.status===status)&&(!review||(x.reviewStatus||'pending')===review)&&(!tag||(x.topicTags||x.tags||[]).includes(tag))&&(!from||kstDate(x[dateField])>=from)&&(!to||kstDate(x[dateField])<=to));
- const sort=$('sort').value;state.filtered.sort((a,b)=>sort==='title'?a.title.localeCompare(b.title,'ko'):b[sort].localeCompare(a[sort]));state.page=1;renderList();
+ const sort=$('sort').value;
+ state.filtered.sort((a,b)=>keepPositions?(previousPositions.get(a.slug)??Infinity)-(previousPositions.get(b.slug)??Infinity):(sort==='title'?a.title.localeCompare(b.title,'ko'):b[sort].localeCompare(a[sort])));
+ if(!keepPositions)state.page=1;
+ renderList();
 }
 // 목록은 항상 1:1 타일. 목록용 1:1 이미지(-square)를 우선하고,
 // 이전 글처럼 대표 이미지만 있는 경우에도 자르지 않고 전체 이미지를 보여 준다.
@@ -78,10 +83,12 @@ async function updateInlineStatus(select){
  select.disabled=true;
  try{
   const record=await api('get',null,{slug});
-  const saved=await api('save',{record:{...record,[field]:value},expectedRevision:record.revision});
+  if(record.slug!==slug)throw new Error('선택한 글과 불러온 글이 다릅니다. 새로고침 후 다시 시도해 주세요.');
+  const saved=await api('save',{record:{...record,[field]:value},expectedRevision:record.revision},{slug});
+  if(saved.slug!==slug)throw new Error('저장한 글의 주소가 다릅니다. 목록을 새로고침해 확인해 주세요.');
   if(item)Object.assign(item,{[field]:saved[field],updatedAt:saved.updatedAt,updatedBy:saved.updatedBy,revision:saved.revision});
   const label=(field==='reviewStatus'?REVIEW_STATUS:STATUS)[saved[field]]||saved[field];
-  applyFilters();toast((field==='reviewStatus'?'검토 상태':'게시 상태')+'를 “'+label+'”로 변경했습니다.');
+  applyFilters({keepPositions:true});toast('“'+record.title+'”의 '+(field==='reviewStatus'?'검토 상태':'게시 상태')+'를 “'+label+'”로 변경했습니다.');
  }catch(e){if(item)item[field]=previous;renderList();throw e;}
 }
 const starterHTML=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>등기 가이드 | 큐레이터</title><meta name="description" content="등기 가이드 설명을 입력해 주세요"><meta property="og:type" content="article"><meta name="qrator-template" content="guide-v1"><style>@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');

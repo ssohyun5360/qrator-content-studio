@@ -104,6 +104,7 @@ export default async function handler(req,res){
   if(op==='get'){if(!current||current.value.deletedAt)fail(404,'콘텐츠가 없습니다.');return send(200,{...current.value,imageLinks:thumbnailLinks(current.value,env)});}
   if(op==='version'){const revision=String(req.query.revision||'');if(!current||!current.value.history.some(x=>x.revision===revision))fail(404,'수정 이력이 없습니다.');const version=await read('studio/versions/'+id+'/'+revision+'.json');if(!version)fail(404,'수정 이력이 없습니다.');return send(200,version.value);}
   if(op==='save'){
+   if(body.record?.slug!==id)fail(400,'선택한 글과 저장할 글의 주소가 다릅니다. 목록을 새로고침해 주세요.');
    // 주제 태그를 바꿨을 때만 사전 표기로 맞춘다(바꾸지 않은 예전 글은 그대로 저장). 사전 저장소 문제로 저장이 막히지 않게 한다.
    const sameTags=JSON.stringify(body.record?.tags||[])===JSON.stringify(current?.value?.tags||[]);
    if(body.record&&Array.isArray(body.record.tags)&&!sameTags){

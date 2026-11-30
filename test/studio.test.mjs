@@ -50,4 +50,14 @@ test('API authorization, CSRF, save/list/history/trash/restore workflow',async()
  assert.equal((await call('list',{cookie})).data.items.length,1);
 });
 test('login attempts limited in persistent store',async()=>{store.clear();for(let i=0;i<10;i++)assert.equal((await call('login',{method:'POST',body:{password:'wrong'}})).code,401);assert.equal((await call('login',{method:'POST',body:{password:'wrong'}})).code,429);});
+test('목록의 한 글 상태만 저장하고 요청 주소와 본문 주소가 다르면 다른 글을 수정하지 않는다',async()=>{
+ store.clear();const cookie='studio_session='+session(env);
+ const first=(await call('save',{method:'POST',cookie,body:{record:{...record,slug:'older-post'}}})).data;
+ const newest=(await call('save',{method:'POST',cookie,body:{record:{...record,slug:'newer-post'}}})).data;
+ const changed=await call('save',{method:'POST',cookie,query:{slug:'older-post'},body:{record:{...first,status:'scheduled'},expectedRevision:first.revision}});
+ assert.equal(changed.code,200);assert.equal(changed.data.slug,'older-post');assert.equal(changed.data.status,'scheduled');
+ assert.equal((await call('get',{cookie,query:{slug:'newer-post'}})).data.status,'draft');
+ const mismatch=await call('save',{method:'POST',cookie,query:{slug:'newer-post'},body:{record:{...first,status:'published'},expectedRevision:newest.revision}});
+ assert.equal(mismatch.code,400);assert.equal((await call('get',{cookie,query:{slug:'newer-post'}})).data.status,'draft');
+});
 test('ZIP export preserves all selected articles and nested asset paths',async()=>{const {exportFolder}=await import('../public/client-helpers.mjs');const {default:JSZip}=await import('jszip');const r={...record,tags:[],entryPath:'nested/index.html',assets:[{path:'nested/assets/a.png',mime:'image/png',base64:'aGk='}]};const bytes=await exportFolder([r,{...r,slug:'director-change'}],JSZip);const zip=await JSZip.loadAsync(bytes);assert.ok(zip.file('qrator-guides/articles/head-office/source/nested/index.html'));assert.ok(zip.file('qrator-guides/articles/director-change/source/nested/assets/a.png'));const manifest=JSON.parse(await zip.file('qrator-guides/manifest.json').async('string'));assert.equal(manifest.count,2);assert.equal(await zip.file('qrator-guides/articles/head-office/source/nested/assets/a.png').async('string'),'hi');});
