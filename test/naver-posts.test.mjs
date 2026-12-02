@@ -227,6 +227,25 @@ test('API: 로그인한 팀원에게만, 네이버 글과 스튜디오 글을 �
  }finally{globalThis.fetch=realFetch;resetNaverCache();}
 });
 
+test('API: PC 자동화가 보낸 글별 조회수를 목록에 붙이고, 값이 없거나 읽지 못해도 목록은 나온다',async()=>{
+ store.clear();resetNaverCache();
+ const realFetch=globalThis.fetch;const fake=naverFake();globalThis.fetch=async(url,init)=>fake(url,init);
+ try{
+  const none=await call();assert.equal(none.statusCode,200);
+  assert.equal(none.body.views,null,'저장된 값이 없으면 views 는 null');assert.equal(none.body.posts[0].views,undefined);
+  store.set('studio/naver/views.json',{body:JSON.stringify({version:1,blogId:'qrator_kr',updatedAt:'2026-11-25T00:30:00.000Z',days:{'2026-11-23':{'224489694665':2},'2026-11-24':{'224489694665':3,'224488571922':1}}})});
+  resetNaverCache();
+  const res=await call();assert.equal(res.statusCode,200,JSON.stringify(res.body));
+  assert.deepEqual(res.body.posts[0].views,{total:5,last:3,last7:5});
+  assert.deepEqual(res.body.posts[1].views,{total:1,last:1,last7:1});
+  assert.deepEqual(res.body.posts[2].views,{total:0,last:0,last7:0},'순위에 안 나온 글은 0');
+  assert.deepEqual(res.body.views,{firstDate:'2026-11-23',lastDate:'2026-11-24',days:2,missingDays:0,updatedAt:'2026-11-25T00:30:00.000Z'});
+  // 조회수 파일이 깨져 있어도 목록은 나온다
+  store.set('studio/naver/views.json',{body:'not json'});resetNaverCache();
+  const broken=await call();assert.equal(broken.statusCode,200);assert.equal(broken.body.views,null);assert.equal(broken.body.posts.length,3);
+ }finally{globalThis.fetch=realFetch;resetNaverCache();}
+});
+
 test('화면: 사이드 메뉴·목록·연결 열기가 갖춰져 있다',async()=>{
  const ui=await readFile(new URL('../public/automation-ui.mjs',import.meta.url),'utf8');
  const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8');
@@ -238,6 +257,7 @@ test('화면: 사이드 메뉴·목록·연결 열기가 갖춰져 있다',async
  assert.match(ui,/data-open-studio/);assert.match(ui,/qrator:open-record/);assert.match(app,/qrator:open-record/);
  assert.match(ui,/rel="noopener noreferrer"/,'네이버 글 링크는 새 창, 오프너 차단');
  assert.match(ui,/연결 안 된 글만 보기/);
+ assert.match(ui,/<th>조회수<\/th>/);assert.match(ui,/naverViewsNote/);
  assert.match(ui,/id="naverVisitToday"/);assert.match(ui,/id="naverVisitTotal"/);assert.match(ui,/<th>댓글<\/th><th>공감<\/th>/);assert.match(ui,/post\.comments==null/);
  assert.match(ui,/id="naverTabs"/);assert.match(ui,/data-naver-category/);assert.match(ui,/NAVER_CATEGORY_ORDER=\['등기 가이드','실무 워크북','인사이트'\]/);
 });
