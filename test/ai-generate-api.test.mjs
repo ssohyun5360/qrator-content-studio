@@ -5,13 +5,13 @@ import {S3Client} from '@aws-sdk/client-s3';
 
 const env={STUDIO_PASSWORD:'test-password-123456789',SESSION_SECRET:'x'.repeat(40),AWS_REGION:'ap-northeast-2',S3_BUCKET:'test-bucket',APP_ORIGIN:'https://studio.example',AI_GENERATION_ENABLED:'1',AI_MOCK:'1'};
 Object.assign(process.env,env);
-const store=new Map();let counter=0;
+const store=new Map();let counter=0,denyDelete=false;
 S3Client.prototype.send=async function(command){
  const p=command.input;
  switch(command.constructor.name){
   case 'GetObjectCommand':{const r=store.get(p.Key);if(!r)throw Object.assign(new Error(),{name:'NoSuchKey'});return {ETag:r.etag,Body:{transformToString:async()=>r.body}};}
   case 'PutObjectCommand':{const old=store.get(p.Key);if((p.IfNoneMatch&&old)||(p.IfMatch&&old?.etag!==p.IfMatch))throw {$metadata:{httpStatusCode:412}};store.set(p.Key,{etag:String(++counter),body:p.Body});return {};}
-  case 'DeleteObjectCommand':store.delete(p.Key);return {};
+  case 'DeleteObjectCommand':if(denyDelete)throw Object.assign(new Error('denied'),{name:'AccessDenied'});store.delete(p.Key);return {};
   case 'ListObjectsV2Command':return {Contents:[...store.keys()].filter(k=>k.startsWith(p.Prefix)).map(Key=>({Key}))};
   default:throw new Error(command.constructor.name);
  }
@@ -83,4 +83,22 @@ test('실패한 작업만 삭제할 수 있다(진행 중·없는 작업·잘못
  assert.equal((await call('delete',{id})).code,404);
  assert.equal((await call('delete',{id:'../records/x'})).code,400);
  assert.equal((await call('delete',{},'GET')).code,405);
+});
+
+test('삭제 권한이 없는 저장소에서는 기록을 두고 목록에서만 숨긴다',async()=>{
+ store.clear();
+ const made=await call('create',{topic:'권한 시험'});
+ const id=made.data.job.id,key='studio/jobs/'+id+'.json';
+ const stored=store.get(key);
+ store.set(key,{...stored,body:JSON.stringify({...JSON.parse(stored.body),status:'failed'})});
+ assert.equal((await call('list',{},'GET')).data.items.length,1);
+ denyDelete=true;
+ try{
+  const hidden=await call('delete',{id});
+  assert.equal(hidden.code,200);assert.equal(hidden.data.id,id);assert.equal(hidden.data.hidden,true);
+  assert.ok(store.has(key),'권한이 없으면 기록 자체는 남는다');
+  assert.ok(JSON.parse(store.get(key).body).dismissedAt);
+  assert.equal((await call('list',{},'GET')).data.items.length,0,'목록에서는 사라진다');
+  assert.equal((await call('delete',{id})).code,200,'다시 눌러도 같은 결과');
+ }finally{denyDelete=false;}
 });
