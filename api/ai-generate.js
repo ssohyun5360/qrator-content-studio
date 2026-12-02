@@ -1,5 +1,5 @@
 import {authenticated,fail} from '../lib/core.mjs';
-import {createJob,loadJob,recentJobs,newJob} from '../lib/ai/jobs.mjs';
+import {createJob,loadJob,recentJobs,newJob,deleteFailedJob} from '../lib/ai/jobs.mjs';
 import {STEP_NAMES,advanceJob,retryJob,publicJob} from '../lib/ai/pipeline.mjs';
 import {getRunners} from '../lib/ai/runners.mjs';
 import {reserve,usedToday,dailyLimit} from '../lib/ai/usage.mjs';
@@ -32,7 +32,7 @@ export default async function handler(req,res){
    try{body=JSON.parse(body);}catch{fail(400,'잘못된 요청입니다.');}
   }
   if(Buffer.byteLength(JSON.stringify(body))>MAX_BODY)fail(413,'전송 용량이 너무 큽니다.');
-  const posts=['create','advance','retry'];
+  const posts=['create','advance','retry','delete'];
   if(posts.includes(op)&&req.method!=='POST')fail(405,'POST 요청이 필요합니다.');
 
   const enabled=env.AI_GENERATION_ENABLED==='1';
@@ -61,6 +61,9 @@ export default async function handler(req,res){
   }
   if(op==='retry'){
    return send(200,{job:publicJob(await retryJob(String(body.id||'')))});
+  }
+  if(op==='delete'){
+   return send(200,await deleteFailedJob(String(body.id||'')));
   }
   if(op==='get'){
    const {value}=await loadJob(String(req.query.id||''));
