@@ -25,3 +25,13 @@ test('생성 진행은 팝업 닫기와 분리되고 대시보드에 실제 작�
  assert.doesNotMatch(ui,/close.*aiRun\+\+/);
  assert.match(css,/\.ai-live-job/);
 });
+
+test('실패한 작업은 대시보드와 진행 팝업에서 삭제할 수 있다',()=>{
+ assert.match(ui,/data-ai-job-delete/);
+ assert.match(ui,/data-ai-job-delete[^>]*aria-label="실패한 작업 삭제">🗑️<\/button>/,'대시보드 실패 항목에 휴지통 이모지 버튼');
+ assert.match(css,/\.ai-live-job-trash/);
+ assert.match(ui,/id="aiProgDelete"/);
+ assert.match(ui,/async function deleteAiJob/);
+ assert.match(ui,/aiApi\('delete'/);
+ assert.match(css,/\.ai-live-job-actions/);
+});
