@@ -11,6 +11,7 @@ S3Client.prototype.send=async function(command){
  switch(command.constructor.name){
   case 'GetObjectCommand':{const r=store.get(p.Key);if(!r)throw Object.assign(new Error(),{name:'NoSuchKey'});return {ETag:r.etag,Body:{transformToString:async()=>r.body}};}
   case 'PutObjectCommand':{const old=store.get(p.Key);if((p.IfNoneMatch&&old)||(p.IfMatch&&old?.etag!==p.IfMatch))throw {$metadata:{httpStatusCode:412}};store.set(p.Key,{etag:String(++counter),body:p.Body});return {};}
+  case 'DeleteObjectCommand':store.delete(p.Key);return {};
   case 'ListObjectsV2Command':return {Contents:[...store.keys()].filter(k=>k.startsWith(p.Prefix)).map(Key=>({Key}))};
   default:throw new Error(command.constructor.name);
  }
@@ -66,4 +67,20 @@ test('로그인하지 않으면 생성할 수 없다',async()=>{
  const r={headers:{},setHeader(){},status(c){this.code=c;return this;},json(d){this.data=d;return this;}};
  await ai({method:'POST',query:{op:'create'},body:{},headers:{origin:env.APP_ORIGIN}},r);
  assert.equal(r.code,401);
+});
+
+test('실패한 작업만 삭제할 수 있다(진행 중·없는 작업·잘못된 번호는 거부)',async()=>{
+ store.clear();
+ const made=await call('create',{topic:'삭제 시험'});
+ const id=made.data.job.id,key='studio/jobs/'+id+'.json';
+ const pending=await call('delete',{id});
+ assert.equal(pending.code,409);assert.ok(store.has(key));
+ const stored=store.get(key);
+ store.set(key,{...stored,body:JSON.stringify({...JSON.parse(stored.body),status:'failed'})});
+ const removed=await call('delete',{id});
+ assert.equal(removed.code,200);assert.equal(removed.data.id,id);assert.equal(store.has(key),false);
+ assert.equal((await call('get',{},'GET',{id})).code,404);
+ assert.equal((await call('delete',{id})).code,404);
+ assert.equal((await call('delete',{id:'../records/x'})).code,400);
+ assert.equal((await call('delete',{},'GET')).code,405);
 });
