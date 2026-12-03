@@ -1,0 +1,10 @@
+.topic-settings summary{grid-template-columns:145px 1fr auto 20px}
+.topic-settings .topic-grid{grid-template-columns:1fr 1.2fr}
+.topic-settings .topic-sum{margin-top:8px;font-size:13px;font-weight:600}
+.topic-settings .topic-sum.ok{color:#1f7a45}
+.topic-settings .topic-sum.bad{color:#c42b2b}
+.topic-settings .topic-toggle .fmt-num{grid-column:2/4}
+.topic-settings .topic-toggle input[type=checkbox]{width:18px;height:18px}
+.topic-settings .fmt-num input:disabled{background:#f3f5f9;color:#98a0ad}
+.topic-settings .topic-help{margin:2px 0 8px;color:#737a88;font-size:12px;line-height:1.6}
+@media(max-width:760px){.topic-settings summary{grid-template-columns:1fr auto}.topic-settings summary strong,.topic-settings summary small{grid-column:1/-1}.topic-settings .topic-grid{grid-template-columns:1fr}}
