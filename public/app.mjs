@@ -263,17 +263,30 @@ function loadVisual(){
  };
  $('visualEditor').srcdoc=previewHTML(state.current);
 }
-// ── 썸네일: 상세 화면은 16:9 대표 이미지, 글 목록은 1:1 썸네일(파일명 끝이 -square) ──
+// ── 썸네일: 1:1 대표 이미지(파일명 끝이 -square) 한 장을 목록과 상세 화면이 함께 쓰고, 블로그에서는 16:9 가까운 틀(628:380)에 담아 보여 준다. ──
+// 예전 글처럼 16:9 파일이 따로 있으면 이전과 같이 상세용 16:9 + 목록용 1:1 두 칸으로 보여 준다.
 const THUMB_RULES={cover:{kind:'wide',label:'16:9',where:'상세 화면'},square:{kind:'square',label:'1:1',where:'목록 화면'}};
 const THUMB_EXT={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/svg+xml':'svg'};
+// 이미지 왼쪽 가장자리 색(1:1 이미지의 배경색)을 읽어 틀 배경으로 쓴다. 읽지 못하면 기본 연파랑.
+function sampleBackground(img){
+ try{const c=document.createElement('canvas');c.width=c.height=40;const g=c.getContext('2d');g.drawImage(img,0,0,40,40);const [r,gr,b,a]=g.getImageData(1,20,1,1).data;return a>0?'rgb('+r+','+gr+','+b+')':'#edf3ff';}
+ catch{return '#edf3ff';}
+}
 function renderThumbnailPanel(){
  const panel=$('thumbPanel');if(!panel||!state.current)return;
  const picked=pickThumbnails(state.current.assets||[]);
+ const squareOnly=!!picked.square&&(!picked.cover||picked.cover===picked.square);
  for(const variant of ['cover','square']){
   const rule=THUMB_RULES[variant],slot=panel.querySelector('[data-thumb-slot="'+variant+'"]'),img=slot.querySelector('img'),empty=slot.querySelector('.thumb-empty'),info=slot.querySelector('[data-thumb-info]'),copy=slot.querySelector('[data-thumb-copy]');
+  const frame=slot.querySelector('.thumb-preview'),caption=slot.querySelector('figcaption strong'),actions=slot.querySelector('.thumb-actions');
   const asset=variant==='square'?picked.square:picked.cover,link=state.current.imageLinks?.[variant];
   copy.disabled=!link;copy.title=link?'로그인 없이 열리는 이미지 주소를 복사합니다.':'사이트에 저장하면 주소가 생깁니다.';
   info.className='hint';
+  const preview=variant==='cover'&&squareOnly;
+  frame.classList.toggle('ratio-wide',!preview);frame.classList.toggle('ratio-blog',preview);frame.style.background='';
+  actions.hidden=preview;
+  caption.textContent=preview?'블로그 화면 미리보기':variant==='square'&&squareOnly?'대표 이미지 · 1:1 (목록·상세 공통)':rule.where+' · '+rule.label;
+  if(preview){empty.hidden=true;img.hidden=false;img.alt='블로그 화면 미리보기';img.onload=()=>{frame.style.background=sampleBackground(img);info.textContent='1:1 이미지를 목록 카드·상세 화면과 같은 틀에 담아 보여 줘요.';};img.src='data:'+asset.mime+';base64,'+asset.base64;continue;}
   if(!asset){img.hidden=true;img.removeAttribute('src');empty.hidden=false;info.textContent=variant==='square'?(picked.cover?'없음 · 목록에서는 대표 이미지를 가운데 기준으로 잘라 보여 줘요.':'없음'):'대표 이미지가 없어요.';continue;}
   empty.hidden=true;img.hidden=false;img.alt=rule.where+' 이미지';
   img.onload=()=>{const ratio=describeRatio(img.naturalWidth,img.naturalHeight),ok=ratio.kind===rule.kind;info.className='hint '+(ok?'ok':'warn');info.textContent=img.naturalWidth+'×'+img.naturalHeight+' · '+ratio.label+(ok?' ✓':' · '+rule.where+'은 '+rule.label+' 권장');};
@@ -294,6 +307,8 @@ async function replaceThumbnail(variant,file){
  const path=variant==='cover'?(oldCover?stem(oldCover)+'.'+ext:defaults.cover):(picked.square?stem(picked.square)+'.'+ext:(oldCover?stem(oldCover)+'-square.'+ext:defaults.square));
  state.current.assets=[{path,mime:file.type,base64},...state.current.assets.filter(a=>a!==oldAsset&&a.path!==path)];
  let message=rule.where+' 이미지를 바꿨어요. 저장하면 반영돼요.';
+ // 1:1 한 장을 본문 대표 이미지로도 쓰는 글: 파일 형식이 바뀌어 경로가 달라지면 본문이 가리키는 경로도 함께 바꾼다.
+ if(variant==='square'&&picked.square&&!oldCover&&path!==picked.square.path){state.current.html=attachCoverToHTML(state.current,path,picked.square.path).html;}
  if(variant==='cover'){const {html,changed}=attachCoverToHTML(state.current,path,oldCover?.path||null);state.current.html=html;if(!changed)message='이미지는 바꿨지만 본문에 대표 이미지 자리가 없어 넣지 못했어요. 편집 화면의 이미지 버튼으로 본문에 넣어 주세요.';}
  renderAssets();
  if(state.mode==='code')$('htmlEditor').value=state.current.html;else loadVisual();

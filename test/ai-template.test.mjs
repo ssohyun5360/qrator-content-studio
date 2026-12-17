@@ -41,6 +41,14 @@ const LAWS={
 const options={date:DATE,slug:'english-trade-name-change',laws:LAWS,bridgeLinks:{'법인 상호 변경등기 안내':'./company-name-change.html'}};
 const bodyOf=html=>html.slice(html.indexOf('</style>')+8);
 
+test('1:1 대표 이미지는 628:380 틀에 담기고 배경색이 틀에 적용된다(잘못된 색은 기본색)',()=>{
+ const html=renderHomeArticle(sample(),{...options,coverPath:'assets/thumbnails/x-square.svg',coverSquare:true,coverBackground:'#EEF3FF'});
+ assert.match(html,/<figure class="qbe-cover qbe-cover--square" style="background:#EEF3FF"><img src="\.\/assets\/thumbnails\/x-square\.svg" width="720" height="720"/);
+ const bad=renderHomeArticle(sample(),{...options,coverPath:'assets/thumbnails/x-square.svg',coverSquare:true,coverBackground:'red;x'});
+ assert.match(bad,/style="background:#EDF3FF"/);
+ assert.ok(!bad.includes('red;x'));
+});
+
 test('필수 구조 요소: 커버·세 줄 요약·목차와 섹션 id 일치·FAQ·면책·신청 링크',()=>{
  const html=renderHomeArticle(sample(),options);
  assert.match(html,/<figure class="qbe-cover"><img src="\.\/assets\/thumbnail\.svg" width="1280" height="720"/);

@@ -31,6 +31,7 @@ select{-webkit-appearance:none;appearance:none;padding-right:34px;background-ima
 .thumb-preview{position:relative;overflow:hidden;display:grid;place-items:center;border:1px solid var(--line);border-radius:6px;background:#f5f6fa;max-width:100%}
 .thumb-preview.ratio-wide{width:288px;aspect-ratio:16/9}
 .thumb-preview.ratio-square{width:162px;aspect-ratio:1/1}
+.thumb-preview.ratio-blog{width:288px;aspect-ratio:628/380}
 .thumb-preview img{display:block;width:100%;height:100%;object-fit:contain}
 .thumb-empty{color:#9aa1ad;font-size:12px}
 .thumb-slot figcaption{display:flex;flex-direction:column;gap:6px;max-width:288px}

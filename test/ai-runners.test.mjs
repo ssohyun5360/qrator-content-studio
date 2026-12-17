@@ -43,30 +43,27 @@ test('끝까지 실행: 주제 → 중복검사 → 원고 → 검사 → 템플
  assert.ok(record.keywords.length>=5,'해시태그는 검색 키워드로 남는다');
 });
 
-test('저장된 글은 썸네일 API 규칙과 같은 경로·형식의 16:9 SVG 를 가진다',async()=>{
- store.clear();await runAll(await make());
- const [record]=records();
- const thumb=record.assets.find(a=>a.path===`assets/thumbnails/${record.slug}.svg`);
- assert.ok(thumb,'썸네일 경로');assert.equal(thumb.mime,'image/svg+xml');
- const svg=Buffer.from(thumb.base64,'base64').toString('utf8');
- assert.match(svg,/^<svg[^>]*width="1280"[^>]*height="720"/);
- assert.ok(Buffer.byteLength(svg)<500_000);
- assert.ok(record.html.includes(`assets/thumbnails/${record.slug}.svg`),'본문 HTML 의 커버가 같은 파일을 가리킨다');
-});
-
-test('저장된 글은 상세용 16:9 와 별도로 목록용 1:1 SVG(-square)를 함께 가지고, 목록은 1:1 쪽을 고른다',async()=>{
+test('저장된 글의 대표 이미지는 1:1 SVG(-square) 한 장뿐이고, 16:9 파일은 만들지 않는다',async()=>{
  store.clear();await runAll(await make());
  const [record]=records();
  const square=record.assets.find(a=>a.path===`assets/thumbnails/${record.slug}-square.svg`);
- assert.ok(square,'목록용 1:1 썸네일');assert.equal(square.mime,'image/svg+xml');
+ assert.ok(square,'1:1 썸네일');assert.equal(square.mime,'image/svg+xml');
  const svg=Buffer.from(square.base64,'base64').toString('utf8');
  assert.match(svg,/^<svg[^>]*width="720"[^>]*height="720"/);
  assert.ok(Buffer.byteLength(svg)<500_000);
- assert.ok(!record.html.includes('-square'),'본문(상세)에는 16:9 만 쓴다');
+ assert.ok(!record.assets.some(a=>a.path===`assets/thumbnails/${record.slug}.svg`),'16:9 파일은 없다');
  const {summary}=await import('../lib/core.mjs');
  const row=summary(record);
- assert.equal(row.thumbnailPath,`assets/thumbnails/${record.slug}.svg`,'상세용은 16:9');
  assert.equal(row.thumbnailSquarePath,`assets/thumbnails/${record.slug}-square.svg`,'목록용은 1:1');
+ assert.equal(row.thumbnailPath,row.thumbnailSquarePath,'상세용도 같은 1:1 파일을 쓴다');
+});
+
+test('본문(상세) 대표 이미지는 1:1 파일을 블로그 목록과 같은 628:380 틀에 담고, 틀 배경은 이미지 배경색이다',async()=>{
+ store.clear();await runAll(await make());
+ const [record]=records();
+ assert.ok(record.html.includes(`src="./assets/thumbnails/${record.slug}-square.svg"`),'본문 커버가 1:1 파일을 가리킨다');
+ assert.match(record.html,/<figure class="qbe-cover qbe-cover--square" style="background:#[0-9A-Fa-f]{6}">/);
+ assert.match(record.html,/qbe-cover--square img\{[^}]*object-fit:contain/);
 });
 
 test('본문 HTML: 면책 작성일이 오늘이고, 확인 필요 항목이 검토 메모에 남는다',async()=>{
